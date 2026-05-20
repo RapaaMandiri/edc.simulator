@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi EDC BCA - Rapi & Sempurna</title>
+    <style>
+        :root {
+            --bca-blue: #0056a3;
+            --bca-cyan: #00a4e4;
+            --screen-bg: #9be2ff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #dbe2ef;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 50px;
+            position: relative;
+            max-width: 950px;
+            width: 100%;
+        }
+
+        /* AREA EDC */
+        .edc-container {
+            position: relative;
+            width: 320px;
+            margin-top: 180px;
+        }
+
+        /* STRUK KERTAS */
+        .receipt-slot {
+            position: absolute;
+            bottom: calc(100% - 35px);
+            left: 25px;
+            width: 262px;
+            height: 0px;
+            background: #ffffff;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.15);
+            overflow: hidden;
+            transition: height 2s linear, transform 0.4s ease-in, opacity 0.4s ease-in;
+            z-index: 99;
+            border: 1px solid #ccc;
+            border-bottom: 2px dashed #999;
+            cursor: pointer;
+        }
+
+        .receipt-slot.print-active { height: 250px; }
+        .receipt-slot.torn-off { transform: translateY(-80px) rotate(8deg) scale(0.9); opacity: 0; pointer-events: none; }
+
+        .receipt-content {
+            width: 100%;
+            padding: 12px;
+            box-sizing: border-box;
+            color: #000;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+
+        /* MESIN EDC */
+        .edc-machine {
+            width: 100%;
+            background: linear-gradient(135deg, #f3f4f6, #dcdfe3);
+            border-radius: 25px;
+            padding: 20px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.2), inset 0 2px 3px #fff;
+            position: relative;
+            color: #333;
+            border: 4px solid #c8cbcf;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .bca-stripe-top {
+            background-color: var(--bca-blue);
+            height: 12px;
+            width: calc(100% + 40px);
+            margin: -20px -20px 15px -20px;
+            border-radius: 20px 20px 0 0;
+        }
+
+        .printer-cutter {
+            width: 260px;
+            height: 8px;
+            background: #222;
+            margin: 0 auto 15px auto;
+            border-radius: 4px;
+            box-shadow: inset 0 2px 3px rgba(0,0,0,0.6);
+        }
+
+        .edc-header-logo {
+            text-align: center;
+            font-weight: 800;
+            font-size: 24px;
+            color: var(--bca-blue);
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+        .edc-header-logo span { color: var(--bca-cyan); font-style: normal; font-weight: 400; }
+
+        .nfc-zone {
+            border: 2px dashed var(--bca-blue);
+            border-radius: 10px;
+            padding: 8px;
+            text-align: center;
+            font-size: 11px;
+            color: var(--bca-blue);
+            font-weight: bold;
+            margin-bottom: 15px;
+            background: rgba(0, 86, 163, 0.05);
+            transition: 0.3s;
+        }
+        .nfc-zone.active-flash {
+            background: rgba(0, 164, 228, 0.4);
+            border-color: var(--bca-cyan);
+            color: #fff;
+        }
+
+        /* LAYAR */
+        .edc-screen {
+            width: 100%;
+            height: 140px;
+            background-color: var(--screen-bg);
+            border: 6px solid #4a4d50;
+            box-sizing: border-box;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: 'Courier New', Courier, monospace;
+            color: #001f4d;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.3);
+            font-weight: bold;
+        }
+
+        .screen-header { display: flex; justify-content: space-between; font-size: 11px; border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 2px; }
+        .screen-body { flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-size: 16px; }
+        .screen-footer { font-size: 11px; text-align: center; color: #222; }
+
+        .swipe-slot { position: absolute; right: -5px; top: 180px; width: 8px; height: 230px; background: #222; border-radius: 3px; z-index: 5; }
+        .dip-slot { width: 180px; height: 10px; background: #222; margin: 20px auto -5px auto; border-radius: 0 0 5px 5px; }
+
+        /* KEYPAD */
+        .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px; background: #cbd5e1; padding: 12px; border-radius: 12px; }
+        .key { background: linear-gradient(145deg, #ffffff, #dcdfe3); border: 1px solid #b5babf; border-radius: 6px; padding: 12px; color: #333; font-weight: bold; font-size: 18px; cursor: pointer; box-shadow: 0 3px 0 #b2b6ba, 0 3px 4px rgba(0,0,0,0.15); text-align: center; }
+        .key:active { transform: translateY(2px); box-shadow: 0 1px 0 #b2b6ba; }
+        .key.cancel { background: linear-gradient(145deg, #ff6b6b, #dc3545); color:#fff; box-shadow: 0 3px 0 #9c1c26; }
+        .key.clear { background: linear-gradient(145deg, #ffe066, #ffc107); color: #000; box-shadow: 0 3px 0 #ba8b00; }
+        .key.enter { background: linear-gradient(145deg, #51cf66, #28a745); color:#fff; box-shadow: 0 3px 0 #19692c; }
+
+        /* PANEL EMULATOR */
+        .panel-control {
+            width: 340px;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            margin-top: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* RUANG KARTU (DIPISAH) */
+        .slot-container {
+            width: 100%;
+            background: #f1f5f9;
+            border-radius: 10px;
+            padding: 10px;
+            box-sizing: border-box;
+            position: relative;
+        }
+        
+        .card-zone { height: 130px; position: relative; }
+        .phone-zone { height: 160px; position: relative; border-top: 2px dashed #cbd5e1; padding-top: 10px; margin-top: 10px;}
+
+        /* DESAIN KARTU */
+        .atm-card {
+            width: 220px; height: 120px;
+            background: linear-gradient(135deg, #0056a3 0%, #002244 100%);
+            border-radius: 10px; padding: 12px; box-sizing: border-box; color: white;
+            position: absolute; top: 5px; left: 35px; box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+            transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1); z-index: 90;
+        }
+        .card-chip { width: 30px; height: 22px; background: linear-gradient(135deg, #fcd34d, #b45309); border-radius: 4px; margin-bottom: 10px; }
+        .card-number { font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: 1px; margin-bottom: 5px; }
+        .card-holder { font-size: 9px; text-transform: uppercase; color: #ddd; }
+        .bca-card-logo { position: absolute; top: 12px; right: 12px; font-weight: bold; font-size: 15px; font-style: italic; }
+
+        /* DESAIN HP */
+        .phone-mockup {
+            width: 90px; height: 150px;
+            background: #1e293b; border: 3px solid #475569; border-radius: 14px;
+            position: absolute; top: 10px; left: 100px;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+            transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 95; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .phone-screen {
+            width: 92%; height: 92%; background: #0f172a; border-radius: 9px;
+            color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 9px; text-align: center; font-weight: bold;
+        }
+        .phone-nfc-icon { font-size: 18px; color: #38bdf8; margin-bottom: 5px; animation: pulseWave 1s infinite;}
+        @keyframes pulseWave { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.7; } }
+
+        /* ANIMASI GERAKAN */
+        .atm-card.animate-dip { transform: scale(0.7) translate(-310px, 320px) rotateX(35deg); z-index: 1; }
+        .atm-card.animate-swipe-start { transform: translate(-100px, -40px) rotate(90deg) scale(0.8); transition: all 0.4s ease-in; }
+        .atm-card.animate-swipe-end { transform: translate(-100px, 200px) rotate(90deg) scale(0.8); transition: all 0.5s ease-out; }
+        .atm-card.animate-tap { transform: scale(0.9) translate(-250px, 20px) rotate(-10deg); box-shadow: 0 15px 25px rgba(0,164,228,0.4); }
+        
+        /* Animasi HP Meluncur Tepat ke Area Layar/NFC EDC */
+        .phone-mockup.animate-phone-tap {
+            transform: translate(-210px, -170px) rotate(-15deg) scale(1.1);
+            box-shadow: 0 20px 30px rgba(56,189,248,0.4);
+        }
+
+        .action-btn { display: block; width: 100%; padding: 10px; margin-bottom: 6px; border: none; border-radius: 8px; background-color: var(--bca-blue); color: white; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .action-btn.hp-btn { background-color: #0f172a; }
+        .action-btn.hp-btn:hover { background-color: #1e293b; }
+        .action-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        .status-log { background: #f8f9fa; border: 1px solid #ddd; padding: 10px; border-radius: 5px; height: 45px; font-size: 12px; font-family: monospace; }
+        
+        .tear-hint { display: none; text-align: center; color: #dc3545; font-weight: bold; font-size: 13px; margin-top: 8px; animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% {opacity: 1;} 50% {opacity: 0.3;} }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+    <div class="edc-container">
+        <div class="receipt-slot" id="receiptSlot" onclick="tearReceipt()">
+            <div class="receipt-content">
+                <div style="text-align: center; font-weight: bold; font-size: 13px;">BANK BCA</div>
+                <div style="text-align:center; margin-bottom:8px;">EDC SIMULATOR ASLI</div>
+                <div>MID : 0003029384712</div>
+                <div>TID : 21093842</div>
+                <div>TANGGAL : <span id="recDate">20/05/2026</span></div>
+                <div>JAM     : <span id="recTime">17:24:15</span></div>
+                <div>METODE  : <span id="recMethod">PAYMENT</span></div>
+                <hr style="border-top: 1px dashed #000; border-bottom:none;">
+                <div style="font-weight:bold;">TOTAL TRANSAKSI:</div>
+                <div style="font-size:14px; font-weight:bold;" id="recAmount">Rp 0</div>
+                <hr style="border-top: 1px dashed #000; border-bottom:none;">
+                <div style="text-align:center; font-weight:bold; margin-top:5px;">APPROVED</div>
+                <div style="text-align:center;" id="recAuth">AUTH: 000000</div>
+                <div style="text-align:center; margin-top:5px; font-size:10px;">-- TERIMA KASIH --</div>
+            </div>
+        </div>
+
+        <div class="edc-machine">
+            <div class="bca-stripe-top"></div>
+            <div class="printer-cutter"></div>
+            <div class="edc-header-logo">BCA <span>EDC</span></div>
+            
+            <div class="nfc-zone" id="nfcZone">Contactless / Tap Di Sini</div>
+
+            <div class="edc-screen" id="screen">
+                <div class="screen-header"><span>BCA PRIMA</span><span>GPRS 📶</span></div>
+                <div class="screen-body" id="screenBody">MASUKKAN JUMLAH<br>Rp <span>0</span></div>
+                <div class="screen-footer" id="screenFooter">Tekan ENTER untuk lanjut</div>
+            </div>
+
+            <div class="dip-slot"></div>
+            <div class="swipe-slot"></div>
+
+            <div class="keypad">
+                <button class="key" onclick="pressNum('1')">1</button>
+                <button class="key" onclick="pressNum('2')">2</button>
+                <button class="key" onclick="pressNum('3')">3</button>
+                <button class="key" onclick="pressNum('4')">4</button>
+                <button class="key" onclick="pressNum('5')">5</button>
+                <button class="key" onclick="pressNum('6')">6</button>
+                <button class="key" onclick="pressNum('7')">7</button>
+                <button class="key" onclick="pressNum('8')">8</button>
+                <button class="key" onclick="pressNum('9')">9</button>
+                <button class="key cancel" onclick="pressCancel()">❌</button>
+                <button class="key" onclick="pressNum('0')">0</button>
+                <button class="key enter" onclick="pressEnter()">🟢</button>
+            </div>
+        </div>
+        <div class="tear-hint" id="tearHint">SREEEET! KLIK KERTAS DI ATAS UNTUK SOBEK</div>
+    </div>
+
+    <div class="panel-control">
+        <h3>EMULATOR TRANSAKSI</h3>
+        
+        <div class="slot-container">
+            <div class="card-zone">
+                <div class="atm-card" id="atmCard">
+                    <div class="bca-card-logo">BCA</div>
+                    <div class="card-chip"></div>
+                    <div class="card-number">4556 3321 8890 1234</div>
+                    <div class="card-holder">NASABAH KARTU PAS</div>
+                </div>
+            </div>
+            
+            <div class="phone-zone">
+                <div class="phone-mockup" id="phoneMockup">
+                    <div class="phone-screen">
+                        <div class="phone-nfc-icon">📱</div>
+                        BCA mobile<br><span style="color:#38bdf8; font-size:8px;">READY TO TAP</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <button class="action-btn" id="btnDip" onclick="triggerDip()" disabled>1. Gerakkan Colok Kartu (Dip)</button>
+            <button class="action-btn" id="btnSwipe" onclick="triggerSwipe()" disabled>2. Gerakkan Gesek Kartu (Swipe)</button>
+            <button class="action-btn" id="btnTap" onclick="triggerTap()" disabled>3. Gerakkan Tap Kartu (NFC)</button>
+            <button class="action-btn hp-btn" id="btnPhoneTap" onclick="triggerPhoneTap()" disabled>📱 4. Pakai NFC HP (Dompet Digital)</button>
+            
+            <div class="status-log" id="statusLog">Ketik angka nominal lalu tekan tombol hijau...</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let currentStep = 'INPUT_AMOUNT';
+    let amount = '';
+    let pin = '';
+    let canTear = false;
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playBeep(freq, duration, type="sine") {
+        initAudio();
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playDipSound() {
+        initAudio();
+        playBeep(150, 0.05, "triangle");
+        setTimeout(() => { playBeep(100, 0.08, "triangle"); }, 120);
+    }
+
+    function playSwipeSound() {
+        initAudio();
+        let bufferSize = audioCtx.sampleRate * 0.15;
+        let buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        let data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * 0.04 * (1 - (i / bufferSize));
+        }
+        let noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        noise.connect(audioCtx.destination);
+        noise.start();
+    }
+
+    function playNfcSound() {
+        playBeep(1500, 0.4, "sine");
+    }
+
+    function playPrinterSound() {
+        initAudio();
+        let bufferSize = audioCtx.sampleRate * 1.5;
+        let buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        let data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            let pulse = Math.sin(i * 0.05) > 0 ? 1 : 0;
+            data[i] = (Math.random() * 2 - 1) * 0.1 * pulse;
+        }
+        let noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        noise.connect(audioCtx.destination);
+        noise.start();
+    }
+
+    function playTearSound() {
+        initAudio();
+        let bufferSize = audioCtx.sampleRate * 0.2;
+        let buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        let data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * 0.2;
+        }
+        let noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        noise.connect(audioCtx.destination);
+        noise.start();
+    }
+
+    const screenBody = document.getElementById('screenBody');
+    const screenFooter = document.getElementById('screenFooter');
+    const statusLog = document.getElementById('statusLog');
+    const nfcZone = document.getElementById('nfcZone');
+    const atmCard = document.getElementById('atmCard');
+    const phoneMockup = document.getElementById('phoneMockup');
+    const receiptSlot = document.getElementById('receiptSlot');
+    const tearHint = document.getElementById('tearHint');
+
+    const recDate = document.getElementById('recDate');
+    const recTime = document.getElementById('recTime');
+    const recAmount = document.getElementById('recAmount');
+    const recAuth = document.getElementById('recAuth');
+    const recMethod = document.getElementById('recMethod');
+
+    const btnDip = document.getElementById('btnDip');
+    const btnSwipe = document.getElementById('btnSwipe');
+    const btnTap = document.getElementById('btnTap');
+    const btnPhoneTap = document.getElementById('btnPhoneTap');
+
+    function updateLog(msg) { statusLog.innerHTML = msg; }
+
+    function pressNum(num) {
+        playBeep(1200, 0.05);
+        if (currentStep === 'INPUT_AMOUNT') {
+            if (amount === '0') amount = '';
+            amount += num;
+            renderAmount();
+        } else if (currentStep === 'INPUT_PIN') {
+            if (pin.length < 6) {
+                pin += num;
+                renderPin();
+            }
+        }
+    }
+
+    function renderAmount() {
+        let formatted = new Intl.NumberFormat('id-ID').format(amount || 0);
+        screenBody.innerHTML = `MASUKKAN JUMLAH<br>Rp ${formatted}`;
+    }
+
+    function renderPin() {
+        let stars = '*'.repeat(pin.length);
+        screenBody.innerHTML = `ENTER PIN KARTU<br><span style="font-size:20px; letter-spacing:5px;">${stars}</span>`;
+    }
+
+    function pressCancel() {
+        playBeep(800, 0.1);
+        if (currentStep === 'INPUT_AMOUNT') {
+            amount = '';
+            renderAmount();
+        } else if (currentStep === 'INPUT_PIN') {
+            pin = '';
+            renderPin();
+        } else {
+            resetEDC();
+        }
+    }
+
+    function pressEnter() {
+        playBeep(1500, 0.1);
+        if (currentStep === 'INPUT_AMOUNT') {
+            if (parseInt(amount) > 0) {
+                currentStep = 'AWAIT_CARD';
+                screenBody.innerHTML = "SILAKAN BAYAR<br>KARTU ATAU HP";
+                screenFooter.innerHTML = "Menunggu Sensor...";
+                updateLog("Pilih salah satu tombol gerakan di kanan.");
+                
+                btnDip.disabled = false; 
+                btnSwipe.disabled = false; 
+                btnTap.disabled = false;
+                btnPhoneTap.disabled = false;
+            } else {
+                alert("Masukkan nominal!");
+            }
+        } else if (currentStep === 'INPUT_PIN') {
+            if (pin.length === 6) {
+                processPayment("KARTU CHIP");
+            } else {
+                alert("PIN harus 6 digit!");
+            }
+        }
+    }
+
+    function lockCardButtons() {
+        btnDip.disabled = true; btnSwipe.disabled = true; btnTap.disabled = true; btnPhoneTap.disabled = true;
+    }
+
+    function triggerDip() {
+        lockCardButtons();
+        updateLog("Kartu bergerak masuk...");
+        atmCard.className = "atm-card animate-dip";
+        setTimeout(() => { playDipSound(); }, 400);
+        setTimeout(() => { goToPinStep(); }, 1200);
+    }
+
+    function triggerSwipe() {
+        lockCardButtons();
+        updateLog("Kartu bergerak gesek...");
+        atmCard.className = "atm-card animate-swipe-start";
+        setTimeout(() => {
+            playSwipeSound();
+            atmCard.className = "atm-card animate-swipe-end";
+            setTimeout(() => { atmCard.className = "atm-card"; goToPinStep(); }, 700);
+        }, 500);
+    }
+
+    function triggerTap() {
+        lockCardButtons();
+        updateLog("Kartu mendekati area NFC...");
+        atmCard.className = "atm-card animate-tap";
+        setTimeout(() => {
+            nfcZone.classList.add('active-flash');
+            playNfcSound();
+            setTimeout(() => {
+                nfcZone.classList.remove('active-flash');
+                atmCard.className = "atm-card";
+                processPayment("KARTU TAP-NFC"); 
+            }, 600);
+        }, 800);
+    }
+
+    function triggerPhoneTap() {
+        lockCardButtons();
+        updateLog("HP mendekati area NFC...");
+        phoneMockup.className = "phone-mockup animate-phone-tap";
+        setTimeout(() => {
+            nfcZone.classList.add('active-flash');
+            playNfcSound();
+            setTimeout(() => {
+                nfcZone.classList.remove('active-flash');
+                phoneMockup.className = "phone-mockup";
+                processPayment("HP-NFC DIGITAL"); 
+            }, 600);
+        }, 800);
+    }
+
+    function goToPinStep() {
+        playBeep(1000, 0.1);
+        currentStep = 'INPUT_PIN'; pin = ''; renderPin();
+        screenFooter.innerHTML = "Tekan tombol hijau (🟢)";
+        updateLog("Silakan ketik PIN kartu.");
+    }
+
+    function processPayment(methodName) {
+        currentStep = 'PROCESSING';
+        screenBody.innerHTML = "MENGHUBUNGI HOST...<br>DIALING BCA";
+        updateLog("Menghubungi jaringan server...");
+
+        setTimeout(() => {
+            screenBody.innerHTML = "TRANSAKSI DIPROSES<br>SENDING ONLINE...";
+            
+            setTimeout(() => {
+                let authCode = Math.floor(100000 + Math.random() * 900000);
+                currentStep = 'SUCCESS';
+                let formatted = new Intl.NumberFormat('id-ID').format(amount);
+                screenBody.innerHTML = `<span style="color:#0056a3;">BERHASIL APPROVED</span><br>Rp ${formatted}<br><span style="font-size:11px">AUTH CODE: ${authCode}</span>`;
+                screenFooter.innerHTML = "Tekan tombol (❌) untuk reset";
+                
+                let sekarang = new Date();
+                recDate.innerText = sekarang.toLocaleDateString('id-ID');
+                recTime.innerText = sekarang.toLocaleTimeString('id-ID');
+                recAmount.innerText = `Rp ${formatted}`;
+                recAuth.innerText = `AUTH: ${authCode}`;
+                recMethod.innerText = methodName;
+
+                playPrinterSound();
+                receiptSlot.className = "receipt-slot print-active";
+                setTimeout(() => {
+                    tearHint.style.display = "block";
+                    canTear = true;
+                }, 1500);
+
+                updateLog("Sukses! Struk keluar di atas mesin, SILAKAN KLIK KERTAS UNTUK SOBEK.");
+            }, 1500);
+        }, 1500);
+    }
+
+    function tearReceipt() {
+        if (!canTear) return;
+        canTear = false;
+        playTearSound();
+        receiptSlot.classList.add('torn-off');
+        tearHint.style.display = "none";
+        updateLog("Struk berhasil disobek! Klik tombol (❌) merah untuk reset transaksi baru.");
+    }
+
+    function resetEDC() {
+        currentStep = 'INPUT_AMOUNT'; amount = ''; pin = ''; canTear = false;
+        atmCard.className = "atm-card";
+        phoneMockup.className = "phone-mockup";
+        receiptSlot.className = "receipt-slot";
+        tearHint.style.display = "none";
+        renderAmount();
+        screenFooter.innerHTML = "Tekan ENTER untuk lanjut";
+        updateLog("Ketik nilai nominal uang lalu tekan tombol hijau...");
+        btnDip.disabled = true; btnSwipe.disabled = true; btnTap.disabled = true; btnPhoneTap.disabled = true;
+    }
+</script>
+
+</body>
+</html>
